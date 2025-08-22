@@ -1,0 +1,17 @@
+Data
+# Virtual Environment
+/new_venv/
+
+# Python cache files
+__pycache__/
+*.pyc
+
+# Generated model and data files
+*.pkl
+
+# IDE/Editor specific files
+.vscode/
+.idea/
+
+# If you create a file for your API key
+.env

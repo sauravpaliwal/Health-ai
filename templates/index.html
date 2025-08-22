@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Health Assistant</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts for a modern look -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .loader {
+            border: 5px solid #f3f3f3; /* Light grey */
+            border-top: 5px solid #3b82f6; /* Blue */
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+        .small-loader {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3b82f6;
+            width: 20px;
+            height: 20px;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Custom scrollbar for better aesthetics */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; }
+        ::-webkit-scrollbar-thumb { background: #888; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #555; }
+        
+        /* Chatbot styles */
+        #chat-widget {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            z-index: 1000;
+        }
+        #chat-window {
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+        }
+        .chat-bubble-user {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .chat-bubble-ai {
+            background-color: #e5e7eb;
+            color: #1f2937;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 antialiased">
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-4xl">
+        
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl sm:text-5xl font-bold text-gray-900 tracking-tight">AI Health Assistant</h1>
+            <p class="text-lg text-gray-600 mt-2">Describe your symptoms below to get an AI-powered suggestion.</p>
+        </header>
+
+        <!-- Main Application Card -->
+        <main class="bg-white p-6 sm:p-8 rounded-2xl shadow-xl">
+            
+            <!-- Input Section -->
+            <div class="mb-6">
+                <label for="symptoms" class="block text-lg font-semibold mb-3 text-gray-700">How are you feeling?</label>
+                <textarea id="symptoms" rows="6" class="w-full p-4 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-shadow duration-300" placeholder="e.g., I have a high fever, a splitting headache, and a persistent cough..."></textarea>
+            </div>
+
+            <!-- Action Button -->
+            <div class="text-center">
+                <button id="diagnoseBtn" class="bg-blue-600 text-white font-bold py-3 px-10 rounded-lg hover:bg-blue-700 focus:outline-none focus:ring-4 focus:ring-blue-300 transition-all duration-300 transform hover:scale-105 shadow-md">
+                    Analyze Symptoms
+                </button>
+            </div>
+
+            <!-- Loading Spinner (hidden by default) -->
+            <div id="loader" class="hidden flex justify-center mt-8">
+                <div class="loader"></div>
+            </div>
+            
+            <!-- Error Message Box (hidden by default) -->
+            <div id="errorBox" class="hidden mt-8 bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-r-lg" role="alert">
+                <p class="font-bold">Error</p>
+                <p id="errorMessage"></p>
+            </div>
+
+            <!-- Results Section (hidden by default) -->
+            <div id="results" class="hidden mt-10 border-t-2 border-gray-200 pt-8">
+                <h2 class="text-3xl font-bold text-center mb-6 text-gray-800">Diagnostic Suggestion</h2>
+                
+                <div class="bg-blue-50 border-l-4 border-blue-500 p-5 rounded-r-lg mb-6 shadow-sm">
+                    <h3 class="text-xl font-semibold text-blue-800">Possible Condition:</h3>
+                    <p id="disease-name" class="text-2xl font-bold text-blue-900"></p>
+                </div>
+                
+                <div class="bg-gray-50 p-5 rounded-lg mb-6">
+                    <h4 class="font-semibold text-gray-700 mb-2">Symptoms Identified:</h4>
+                    <p id="matched-symptoms" class="text-gray-600"></p>
+                </div>
+
+                <!-- NEW: Gemini Features Section -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <!-- Symptom Explainer -->
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Symptom Explainer ✨</h4>
+                        <button id="explainBtn" class="bg-indigo-500 text-white text-sm font-bold py-2 px-4 rounded-lg hover:bg-indigo-600 transition-colors">Explain These Symptoms</button>
+                        <div id="explanationResult" class="hidden mt-4 text-gray-600"></div>
+                    </div>
+                    <!-- Meal Suggester -->
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Meal Suggester ✨</h4>
+                        <button id="mealBtn" class="bg-green-500 text-white text-sm font-bold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors">Suggest a Meal</button>
+                        <div id="mealResult" class="hidden mt-4 text-gray-600 whitespace-pre-wrap"></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Description</h4>
+                        <p id="disease-description" class="text-gray-600"></p>
+                    </div>
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Suggested Diet</h4>
+                        <p id="disease-diet" class="text-gray-600"></p>
+                    </div>
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Suggested Medication</h4>
+                        <p id="disease-medication" class="text-gray-600"></p>
+                    </div>
+                    <div class="bg-gray-50 p-5 rounded-lg">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Recommended Precautions</h4>
+                        <p id="disease-precautions" class="text-gray-600"></p>
+                    </div>
+                    <div class="bg-gray-50 p-5 rounded-lg col-span-1 md:col-span-2">
+                        <h4 class="text-lg font-semibold text-gray-700 mb-2">Recommended Workouts</h4>
+                        <p id="disease-workouts" class="text-gray-600"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Disclaimer -->
+            <div class="mt-10 text-center text-xs text-gray-500 border-t pt-4">
+                <p><strong>⚠️ Disclaimer:</strong> This tool is for informational purposes only and is not a substitute for professional medical advice. Always consult with a qualified health provider.</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- Chatbot Widget -->
+    <div id="chat-widget">
+        <!-- Chat Window (hidden by default) -->
+        <div id="chat-window" class="hidden absolute bottom-20 right-0 w-80 sm:w-96 bg-white rounded-2xl shadow-2xl transform scale-95 opacity-0">
+            <div class="flex justify-between items-center p-4 bg-blue-600 text-white rounded-t-2xl">
+                <h3 class="font-bold text-lg">AI Chat Assistant</h3>
+                <button id="close-chat" class="text-white hover:text-gray-200">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                </button>
+            </div>
+            <div id="chat-messages" class="p-4 h-80 overflow-y-auto space-y-4">
+                <div class="flex justify-start">
+                    <div class="chat-bubble-ai p-3 rounded-lg max-w-xs">
+                        Hello! How can I help you today?
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 border-t flex">
+                <input type="text" id="chat-input" class="w-full px-3 py-2 border rounded-l-md focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Ask a question...">
+                <button id="send-chat" class="bg-blue-600 text-white px-4 rounded-r-md hover:bg-blue-700">Send</button>
+            </div>
+        </div>
+
+        <!-- Chat Button -->
+        <button id="chat-button" class="bg-blue-600 text-white p-4 rounded-full shadow-lg hover:bg-blue-700 transition-transform transform hover:scale-110">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+        </button>
+    </div>
+
+
+    <script>
+        // Store diagnosis data globally to be accessible by Gemini functions
+        let currentDiagnosis = {};
+
+        // --- Symptom Analysis Logic ---
+        const diagnoseBtn = document.getElementById('diagnoseBtn');
+        const symptomsTextarea = document.getElementById('symptoms');
+        const resultsDiv = document.getElementById('results');
+        const loader = document.getElementById('loader');
+        const errorBox = document.getElementById('errorBox');
+        const errorMessage = document.getElementById('errorMessage');
+
+        diagnoseBtn.addEventListener('click', async () => {
+            const userText = symptomsTextarea.value;
+            if (!userText.trim()) {
+                alert("Please describe your symptoms in the text box.");
+                return;
+            }
+
+            // Reset UI
+            loader.classList.remove('hidden');
+            resultsDiv.classList.add('hidden');
+            errorBox.classList.add('hidden');
+            diagnoseBtn.disabled = true;
+            // Reset Gemini sections
+            document.getElementById('explanationResult').classList.add('hidden');
+            document.getElementById('mealResult').classList.add('hidden');
+
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ description: userText }),
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || data.message || 'An unknown error occurred.');
+                }
+                
+                if (data.disease === 'Undetermined') {
+                    errorMessage.textContent = data.message;
+                    errorBox.classList.remove('hidden');
+                    return;
+                }
+
+                // Store data for Gemini features
+                currentDiagnosis = data;
+
+                // Populate the results
+                document.getElementById('disease-name').textContent = data.disease;
+                document.getElementById('matched-symptoms').textContent = data.matched_symptoms;
+                document.getElementById('disease-description').textContent = data.info.Description;
+                document.getElementById('disease-diet').textContent = data.info.Diet;
+                document.getElementById('disease-medication').textContent = data.info.Medication;
+                document.getElementById('disease-precautions').textContent = data.info.Precautions;
+                document.getElementById('disease-workouts').textContent = data.info.Workouts;
+
+                resultsDiv.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Error:', error);
+                errorMessage.textContent = 'Could not connect to the server or an error occurred. (' + error.message + ')';
+                errorBox.classList.remove('hidden');
+            } finally {
+                loader.classList.add('hidden');
+                diagnoseBtn.disabled = false;
+            }
+        });
+
+        // --- NEW: Gemini Feature Logic ---
+        const explainBtn = document.getElementById('explainBtn');
+        const mealBtn = document.getElementById('mealBtn');
+        const explanationResult = document.getElementById('explanationResult');
+        const mealResult = document.getElementById('mealResult');
+
+        async function handleGeminiRequest(endpoint, payload, button, resultDiv) {
+            button.disabled = true;
+            resultDiv.innerHTML = '<div class="small-loader loader"></div>';
+            resultDiv.classList.remove('hidden');
+
+            try {
+                const response = await fetch(`http://127.0.0.1:5000${endpoint}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error);
+
+                resultDiv.innerHTML = data.explanation || data.suggestion;
+            } catch (error) {
+                resultDiv.innerHTML = `<span class="text-red-500">Error: ${error.message}</span>`;
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        explainBtn.addEventListener('click', () => {
+            const payload = {
+                symptoms: currentDiagnosis.matched_symptoms,
+                disease: currentDiagnosis.disease
+            };
+            handleGeminiRequest('/explain_symptoms', payload, explainBtn, explanationResult);
+        });
+
+        mealBtn.addEventListener('click', () => {
+            const payload = {
+                diet: currentDiagnosis.info.Diet,
+                disease: currentDiagnosis.disease
+            };
+            handleGeminiRequest('/suggest_meal', payload, mealBtn, mealResult);
+        });
+
+
+        // --- Chatbot Logic ---
+        const chatButton = document.getElementById('chat-button');
+        const chatWindow = document.getElementById('chat-window');
+        const closeChat = document.getElementById('close-chat');
+        const chatMessages = document.getElementById('chat-messages');
+        const chatInput = document.getElementById('chat-input');
+        const sendChat = document.getElementById('send-chat');
+
+        chatButton.addEventListener('click', () => {
+            chatWindow.classList.remove('hidden');
+            setTimeout(() => {
+                chatWindow.classList.remove('scale-95', 'opacity-0');
+            }, 10);
+        });
+
+        closeChat.addEventListener('click', () => {
+            chatWindow.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                chatWindow.classList.add('hidden');
+            }, 300);
+        });
+
+        const handleSendMessage = async () => {
+            const message = chatInput.value.trim();
+            if (!message) return;
+
+            addMessage(message, 'user');
+            chatInput.value = '';
+            addTypingIndicator();
+
+            try {
+                const response = await fetch('http://127.0.0.1:5000/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: message }),
+                });
+
+                const data = await response.json();
+                removeTypingIndicator();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Failed to get a response.');
+                }
+                
+                addMessage(data.reply, 'ai');
+
+            } catch (error) {
+                removeTypingIndicator();
+                addMessage('Sorry, I am having trouble connecting. Please try again.', 'ai');
+                console.error('Chat error:', error);
+            }
+        };
+
+        sendChat.addEventListener('click', handleSendMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                handleSendMessage();
+            }
+        });
+
+        function addMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `flex ${sender === 'user' ? 'justify-end' : 'justify-start'}`;
+            
+            const bubble = document.createElement('div');
+            bubble.className = `p-3 rounded-lg max-w-xs ${sender === 'user' ? 'chat-bubble-user' : 'chat-bubble-ai'}`;
+            bubble.textContent = text;
+            
+            messageDiv.appendChild(bubble);
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function addTypingIndicator() {
+            const indicatorDiv = document.createElement('div');
+            indicatorDiv.id = 'typing-indicator';
+            indicatorDiv.className = 'flex justify-start';
+            indicatorDiv.innerHTML = `
+                <div class="chat-bubble-ai p-3 rounded-lg max-w-xs flex items-center space-x-1">
+                    <span class="w-2 h-2 bg-gray-500 rounded-full animate-pulse"></span>
+                    <span class="w-2 h-2 bg-gray-500 rounded-full animate-pulse" style="animation-delay: 0.2s;"></span>
+                    <span class="w-2 h-2 bg-gray-500 rounded-full animate-pulse" style="animation-delay: 0.4s;"></span>
+                </div>
+            `;
+            chatMessages.appendChild(indicatorDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typing-indicator');
+            if (indicator) {
+                indicator.remove();
+            }
+        }
+    </script>
+</body>
+</html>
